@@ -1,0 +1,16 @@
+{
+  "name": "鼻歌.exe",
+  "short_name": "鼻歌.exe",
+  "description": "鼻歌のアイデアを逃さず録って、縛りガチャで作曲のきっかけを作るツール",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#120a24",
+  "theme_color": "#120a24",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
