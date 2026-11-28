@@ -120,6 +120,7 @@ H.screens = H.screens || {};
         item('list', '書き出し・読み込み', () => H.transfer.openMenu()),
         item(null, '縛りの候補を編集', null, '段階6で追加'),
         U.el('hr'),
+        item('note', '起動画面:' + (H.boot.enabled() ? 'ON' : 'OFF'), toggleBoot),
         item('dice', '更新を確認 / 再読み込み', checkUpdate)));
     document.body.appendChild(startMenu);
     document.getElementById('start-btn').classList.add('is-active');
@@ -132,6 +133,13 @@ H.screens = H.screens || {};
     startMenu = null;
     document.getElementById('start-btn').classList.remove('is-active');
     document.removeEventListener('click', outside);
+  }
+
+  function toggleBoot() {
+    const on = !H.boot.enabled();
+    H.boot.setEnabled(on);
+    if (on) H.boot.run(true); // ONにしたら、試しに一度流す
+    else U.toast('起動画面をOFFにしました(次から出ません)');
   }
 
   async function showAbout() {
@@ -157,6 +165,7 @@ H.screens = H.screens || {};
         U.el('p', { class: 'lbl' }, '録音'),
         U.el('ul', null,
           li('大きなボタンを押すと録音開始、もう一度押すと停止して保存。'),
+          li('起動画面はタップで飛ばせます。スタートメニューの「起動画面」でOFFにもできます。'),
           li('Macでは R キーかスペースキーでも開始/停止できます。'),
           li('保存した直後にメモとタグを付ける小窓が出ます(スキップOK)。'),
           li('電話やアプリの切り替えで中断されても、そこまでの音は保存されます。')),
@@ -229,6 +238,7 @@ H.screens = H.screens || {};
     if (H.recorder.state !== 'idle') { U.toast('録音が終わってから更新してください'); return; }
     if (!updateWorker) { location.reload(); return; }
     updateRequested = true;
+    try { sessionStorage.setItem('hanauta.skipBoot', '1'); } catch (e) { /* noop */ } // 更新直後は起動画面を出さない
     updateWorker.postMessage({ type: 'skipWaiting' });
     setTimeout(() => location.reload(), 3000); // 念のため
   }
@@ -239,7 +249,7 @@ H.screens = H.screens || {};
     try { await A.swReg.update(); } catch (e) { /* オフラインなど */ }
     setTimeout(() => {
       if (A.swReg.waiting) showUpdate(A.swReg.waiting);
-      else location.reload();
+      else { try { sessionStorage.setItem('hanauta.skipBoot', '1'); } catch (e) { /* noop */ } location.reload(); }
     }, 1500);
   }
   function getVersion() {

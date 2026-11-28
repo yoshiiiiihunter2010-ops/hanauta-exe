@@ -16,8 +16,12 @@
   <link rel="icon" type="image/png" href="icons/favicon-32.png">
   <link rel="preload" href="fonts/DotGothic16-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
+  <!-- 起動画面をOFFにしている場合は、一瞬も出さない -->
+  <script>try { if (localStorage.getItem('hanauta.boot') === '"off"' || sessionStorage.getItem('hanauta.skipBoot')) document.documentElement.classList.add('no-boot'); } catch (e) {}</script>
 </head>
 <body>
+  <!-- 起動画面(js/boot.js が動かす) -->
+  <div id="boot" class="boot"></div>
   <!-- 背景(夕焼けとグリッド) -->
   <div class="bg" aria-hidden="true"><div class="bg-sun"></div><div class="bg-grid"></div></div>
 
@@ -50,6 +54,7 @@
   <!-- 読み込む順番に意味があります(上の部品を下が使う) -->
   <script src="js/util.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/boot.js"></script>
   <script src="js/db.js"></script>
   <script src="js/wav.js"></script>
   <script src="js/recorder.js"></script>
