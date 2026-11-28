@@ -91,7 +91,7 @@ window.H = window.H || {};
 
   H.ideas = {
     list: [],
-    onChange: fn => listeners.push(fn),
+    onChange: fn => { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
     load: async function () {
       const all = await H.db.allIdeas();
       all.sort(sortDesc);

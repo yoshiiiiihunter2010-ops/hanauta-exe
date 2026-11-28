@@ -9,7 +9,7 @@ H.screens = H.screens || {};
   const U = H.util, P = H.player;
   const PRESET_TAGS = ['明るい', '暗い', '不穏', 'ノリ', 'サビ候補', '歌詞あり', 'メロ', 'リフ', 'リズム'];
   const S = { filter: { q: '', fav: false, tags: [] }, PRESET_TAGS };
-  let root, listEl, chipsEl, searchEl, favBtn, statsEl, storageEl;
+  let root, listEl, chipsEl, searchEl, favBtn, statsEl, storageEl, digBtn, digInfo;
   let rows = {};
 
   S.init = function (el) {
@@ -31,6 +31,11 @@ H.screens = H.screens || {};
       on: { click: () => { S.filter.fav = !S.filter.fav; render(); } }
     }, H.icon('star'));
     chipsEl = U.el('div', { class: 'chips scroll' });
+    digBtn = U.el('button', {
+      class: 'btn dig-btn', type: 'button',
+      on: { click: () => H.dig.open(S.filtered) }
+    }, H.icon('pick'), '掘り起こしガチャ');
+    digInfo = U.el('span', { class: 'dig-info' }, '');
     statsEl = U.el('div', { class: 'stats' });
     listEl = U.el('ul', { class: 'idea-list' });
     storageEl = U.el('div', { class: 'storage' });
@@ -38,7 +43,7 @@ H.screens = H.screens || {};
       U.el('div', { class: 'win-title' }, H.icon('list', 'title-icon'), U.el('span', { class: 'win-title-text' }, 'アイデア一覧.exe')),
       U.el('div', { class: 'win-body' },
         U.el('div', { class: 'search-row' }, U.el('span', { class: 'search-ico' }, H.icon('search')), searchEl, favBtn),
-        chipsEl, statsEl, listEl, storageEl));
+        chipsEl, U.el('div', { class: 'dig-row' }, digBtn, digInfo), statsEl, listEl, storageEl));
     root.appendChild(win);
   }
 
@@ -55,6 +60,7 @@ H.screens = H.screens || {};
     if (words.length) { const h = haystack(i); if (!words.every(w => h.indexOf(w) >= 0)) return false; }
     return true;
   }
+  S.filtered = () => H.ideas.list.filter(matches);
   function filtering() { return S.filter.fav || S.filter.tags.length || S.filter.q.trim(); }
 
   function renderChips() {
@@ -80,6 +86,8 @@ H.screens = H.screens || {};
     const shown = all.filter(matches);
     let total = 0;
     all.forEach(i => { total += i.duration || 0; });
+    digBtn.disabled = !shown.length;
+    digInfo.textContent = shown.length ? (filtering() ? '絞り込み中の ' : '全 ') + shown.length + '件から引く' : '';
     statsEl.textContent = filtering()
       ? all.length + '件中 ' + shown.length + '件を表示'
       : all.length + '件 ・ 合計 ' + U.fmtDur(total);
@@ -115,6 +123,7 @@ H.screens = H.screens || {};
       U.el('span', { class: 'idea-date' }, U.fmtShort(i.createdAt)),
       U.el('span', { class: 'idea-dur' }, U.fmtDur(i.duration)),
       i.constraints ? U.el('span', { class: 'badge cons', title: '縛り付き' }, '縛') : null,
+      i.source === 'retro' ? U.el('span', { class: 'badge retro', title: 'さかのぼり録音' }, 'さかのぼり') : null,
       i.source === 'recovered' ? U.el('span', { class: 'badge recov', title: '中断から復元' }, '復元') : null);
     const memo = U.el('span', { class: 'idea-memo' + (i.memo ? '' : ' is-empty') }, i.memo || '(メモなし)');
     const tags = (i.tags || []).length

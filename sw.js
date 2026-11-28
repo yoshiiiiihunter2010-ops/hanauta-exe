@@ -5,7 +5,7 @@
  *   アプリを更新したら、下の VERSION の数字を必ず上げること。
  *   数字が変わると、端末側が「新しい版がある」と気づいて「更新する」ボタンが出ます。
  */
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const CACHE = 'hanauta-' + VERSION;
 const FILES = [
   './',
@@ -24,6 +24,7 @@ const FILES = [
   'js/screen-record.js',
   'js/screen-gacha.js',
   'js/screen-list.js',
+  'js/dig.js',
   'js/app.js',
   'fonts/DotGothic16-Regular.woff2',
   'icons/icon-192.png',

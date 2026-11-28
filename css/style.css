@@ -481,6 +481,63 @@ body.flash #timerbar, body.flash .bg { animation: flash .4s steps(2) 4; }
 }
 .toast.is-in { transform: translate(-50%, 0); opacity: 1; }
 
+/* ---------- 段階3:さかのぼり録音 ---------- */
+.mode-seg { grid-template-columns: repeat(2, 1fr); }
+.lcd-sub { min-height: 1.4em; margin-top: 2px; font-size: 13px; color: #6fd9b0; text-shadow: none; }
+.lcd-status.pulse { color: #ff9ad5; text-shadow: 0 0 6px rgba(255, 113, 206, .5); animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .4; } }
+.retro-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.retro-lbl { margin-right: 4px; font-size: 13px; color: var(--muted); }
+.rec-dot .ic-mic { width: 64px; color: var(--pink); }
+.rec-btn.is-grab {
+  background: linear-gradient(180deg, #5a2160, #34184e);
+  animation: grabglow 2.4s ease-in-out infinite;
+}
+.rec-btn.is-grab .rec-label { color: #fff; }
+@keyframes grabglow {
+  0%, 100% { box-shadow: var(--bevel-out-2), 0 0 0 2px var(--sh), 0 0 0 4px var(--pink-dim); }
+  50% { box-shadow: var(--bevel-out-2), 0 0 0 2px var(--sh), 0 0 16px 6px rgba(255, 113, 206, .35); }
+}
+.rec-win.is-standby { box-shadow: var(--bevel-out-2), 0 0 0 3px var(--pink-dim), 6px 6px 0 rgba(0, 0, 0, .35); }
+.rec-win.is-standby .win-title { background: linear-gradient(90deg, #b8407f, #6c2fa0); }
+.standby-row { display: flex; justify-content: center; }
+.wake-note { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.wake-note.warn { color: var(--yellow); }
+/* タスクバーの「録音」に、マイクONの印 */
+body.is-standby .tb-btn[data-tab="record"]::before,
+body.is-recording .tb-btn[data-tab="record"]::before {
+  content: ''; width: 8px; height: 8px; flex: none; background: var(--pink);
+  animation: pulse 2s ease-in-out infinite;
+}
+body.is-recording .tb-btn[data-tab="record"]::before { background: var(--rec); animation: blink 1s steps(2, start) infinite; }
+.check {
+  display: flex; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 12px;
+  background: var(--win-deep); box-shadow: var(--bevel-in); cursor: pointer;
+}
+.check input { width: 22px; height: 22px; margin: 0; accent-color: var(--pink); flex: none; }
+.badge.retro { color: var(--pink); }
+
+/* ---------- 段階3:掘り起こしガチャ ---------- */
+.dig-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 2px; }
+.dig-btn { background: linear-gradient(90deg, #6b4a1e, #3e2a5e); color: #fff; }
+.dig-btn .px-icon { width: 18px; }
+.dig-info { font-size: 13px; color: var(--muted); }
+.dig-card { text-align: center; }
+.dig-ago { font-size: 40px; line-height: 1.2; color: var(--yellow); }
+.dig-when { font-size: 14px; color: var(--muted); }
+.dig-memo { margin: 12px 0 4px; font-size: 18px; overflow-wrap: anywhere; }
+.dig-memo.is-empty { color: #6f6597; }
+.dig-card .idea-tags { justify-content: center; }
+.dig-card .cons-list { margin: 10px 0 0; text-align: left; }
+.dig-card.is-spinning .dig-ago { color: #8f86b8; }
+.dig-player { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin-top: 14px; text-align: left; }
+.dig-bar .prog { margin: 0 0 4px; }
+.dig-time { font-size: 13px; color: var(--muted); }
+.dig-stats { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.dialog-foot .fav-foot { min-width: 52px; color: #4e4375; }
+.dialog-foot .fav-foot.is-on { color: var(--yellow); }
+.dialog-foot .fav-foot .px-icon { width: 22px; }
+
 /* ---------- 動きを減らす設定の人向け ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

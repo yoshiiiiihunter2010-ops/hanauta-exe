@@ -1,6 +1,7 @@
 /*
  * screen-record.js — 「録音」画面
- *   大きな録音ボタン、録音中の表示(時間・音量メーター)、いまの縛り、直前のアイデア
+ *   すぐ録る(ワンタップ録音)/ さかのぼり(待機して、押した瞬間から過去N秒を保存)の2つのモード、
+ *   録音中の表示(時間・音量メーター)、いまの縛り、直前のアイデア
  */
 window.H = window.H || {};
 H.screens = H.screens || {};
@@ -9,10 +10,15 @@ H.screens = H.screens || {};
   'use strict';
   const U = H.util, R = H.recorder, G = H.gacha, P = H.player;
   const SEGS = 24;
+  const RETRO_CHOICES = [30, 60, 120];
   const S = {};
-  let root, btn, btnDot, btnLabel, lcdStatus, lcdTime, segs = [], msgEl, titleText, consWin, lastWin, noteEl;
-  let peak = 0, shown = 0, raf = null, lastTitleSec = -1;
-  let lastRefs = null;
+  let root, win, btn, btnDot, btnLabel, lcdStatus, lcdTime, lcdSub, segs = [], msgEl, titleText, consWin, lastWin, noteEl;
+  let modeBtns = {}, retroRow, retroBtns = {}, standbyRow, wakeEl;
+  let mode = 'tap';                                   // 'tap' = すぐ録る / 'retro' = さかのぼり
+  let retroSec = U.lsGet('hanauta.retroSec', 60);
+  if (RETRO_CHOICES.indexOf(retroSec) < 0) retroSec = 60;
+  let peak = 0, shown = 0, raf = null, lastTitle = '';
+  let lastRefs = null, pendingResume = null;
 
   S.init = function (el) {
     root = el;
@@ -22,14 +28,20 @@ H.screens = H.screens || {};
     R.on('saved', onSaved);
     R.on('error', onError);
     R.on('tooShort', () => U.toast('短すぎたので保存しませんでした'));
+    R.on('standbyEnd', onStandbyEnd);
+    H.wake.onChange(renderWake);
     G.onChange(renderCons);
     H.ideas.onChange(renderLast);
     P.onChange(updateLastPlay);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && pendingResume) showResume();
+    });
     renderCons();
     renderLast();
-    onState(R.state);
+    setMode('tap');
   };
   S.toggle = onTap;
+  S.mode = () => mode;
 
   function build() {
     // iPhoneのSafariで開いているときの注意書き
@@ -43,22 +55,46 @@ H.screens = H.screens || {};
     }, '?');
     const title = U.el('div', { class: 'win-title' }, H.icon('note', 'title-icon'), titleText, help);
 
-    lcdStatus = U.el('span', { class: 'lcd-status' }, 'STANDBY');
+    // モード切り替え
+    const seg = U.el('div', { class: 'seg mode-seg', role: 'radiogroup', 'aria-label': '録音のモード' });
+    [['tap', 'すぐ録る'], ['retro', 'さかのぼり']].forEach(([id, label]) => {
+      const b = U.el('button', { class: 'seg-btn', type: 'button', role: 'radio', on: { click: () => setMode(id) } }, label);
+      modeBtns[id] = b;
+      seg.appendChild(b);
+    });
+
+    lcdStatus = U.el('span', { class: 'lcd-status' }, 'READY');
     lcdTime = U.el('span', { class: 'lcd-time' }, '00:00.0');
+    lcdSub = U.el('div', { class: 'lcd-sub' }, '');
     const meter = U.el('div', { class: 'meter', 'aria-hidden': 'true' });
     for (let i = 0; i < SEGS; i++) { const s = U.el('i'); meter.appendChild(s); segs.push(s); }
-    const lcd = U.el('div', { class: 'lcd' }, U.el('div', { class: 'lcd-row' }, lcdStatus, lcdTime), meter);
+    const lcd = U.el('div', { class: 'lcd' }, U.el('div', { class: 'lcd-row' }, lcdStatus, lcdTime), lcdSub, meter);
+
+    // さかのぼる長さ
+    retroRow = U.el('div', { class: 'retro-row' }, U.el('span', { class: 'retro-lbl' }, 'さかのぼる長さ'));
+    RETRO_CHOICES.forEach(sec => {
+      const b = U.el('button', {
+        class: 'chip', type: 'button', 'aria-pressed': 'false',
+        on: { click: () => setRetro(sec) }
+      }, sec + '秒');
+      retroBtns[sec] = b;
+      retroRow.appendChild(b);
+    });
 
     btnDot = U.el('span', { class: 'rec-dot' }, H.icon('recBig'));
     btnLabel = U.el('span', { class: 'rec-label' }, '録音');
     btn = U.el('button', { class: 'rec-btn', type: 'button', 'aria-label': '録音を開始', on: { click: onTap } }, btnDot, btnLabel);
 
+    standbyRow = U.el('div', { class: 'standby-row', hidden: true },
+      U.el('button', { class: 'btn sm', type: 'button', on: { click: () => R.stopStandby('user') } }, H.icon('close'), '待機をやめる(マイクOFF)'));
     msgEl = U.el('p', { class: 'rec-msg', 'aria-live': 'polite' }, '');
+    wakeEl = U.el('p', { class: 'wake-note', hidden: true });
     const hint = U.isTouch ? null : U.el('p', { class: 'rec-hint' },
-      U.el('kbd', null, 'R'), ' か ', U.el('kbd', null, 'スペース'), ' でも 録音/停止');
+      U.el('kbd', null, 'R'), ' か ', U.el('kbd', null, 'スペース'), ' でも 操作できます');
 
-    const win = U.el('section', { class: 'win rec-win' }, title,
-      U.el('div', { class: 'win-body rec-body' }, lcd, U.el('div', { class: 'rec-area' }, btn), msgEl, hint));
+    win = U.el('section', { class: 'win rec-win' }, title,
+      U.el('div', { class: 'win-body rec-body' }, seg, lcd, retroRow,
+        U.el('div', { class: 'rec-area' }, btn), standbyRow, msgEl, wakeEl, hint));
     consWin = U.el('section', { class: 'win sub-win cons-win', hidden: true });
     lastWin = U.el('section', { class: 'win sub-win last-win', hidden: true });
     root.appendChild(win);
@@ -77,50 +113,105 @@ H.screens = H.screens || {};
     noteEl.hidden = false;
   };
 
-  function onTap() {
-    if (R.state === 'stopping') return;
-    if (R.state === 'idle') {
-      const prob = R.problem();
-      if (prob) { showProblem(prob); return; }
-      P.stop();
-      R.start({ constraints: G.snapshot() });
-    } else {
-      R.stop('user');
+  function setMode(m) {
+    if (R.state !== 'idle') return; // マイクが動いている間は切り替えない
+    mode = m;
+    for (const id in modeBtns) {
+      modeBtns[id].classList.toggle('is-on', id === mode);
+      modeBtns[id].setAttribute('aria-checked', String(id === mode));
     }
+    setRetro(retroSec);
+  }
+  function setRetro(sec) {
+    retroSec = sec;
+    U.lsSet('hanauta.retroSec', sec);
+    for (const k in retroBtns) {
+      const on = Number(k) === sec;
+      retroBtns[k].classList.toggle('is-on', on);
+      retroBtns[k].setAttribute('aria-pressed', String(on));
+    }
+    onState(R.state);
   }
 
-  const LABEL = { idle: '録音', starting: '準備中…', recording: '停止', stopping: '保存中…' };
-  const LCD = { idle: 'STANDBY', starting: 'MIC ON…', recording: '● REC', stopping: 'SAVING…' };
+  function onTap() {
+    const st = R.state;
+    if (st === 'stopping') return;
+    if (st === 'starting') { R.cancel(); return; }
+    if (st === 'recording') { R.stop('user'); return; }
+    if (st === 'standby') { R.grab(retroSec, { constraints: G.snapshot() }); return; }
+    const prob = R.problem();
+    if (prob) { showProblem(prob); return; }
+    P.stop();
+    if (mode === 'retro') R.startStandby();
+    else R.start({ constraints: G.snapshot() });
+  }
+
   function onState(st) {
-    const rec = st === 'recording';
+    const rec = st === 'recording', sb = st === 'standby';
+    const micOn = rec || sb || (st === 'stopping' && R.standby);
     document.body.classList.toggle('is-recording', rec);
+    document.body.classList.toggle('is-standby', micOn && !rec);
+    win.classList.toggle('is-standby', sb);
     btn.classList.toggle('is-rec', rec);
+    btn.classList.toggle('is-grab', sb);
     btn.classList.toggle('is-busy', st === 'starting' || st === 'stopping');
-    btnLabel.textContent = LABEL[st];
-    btn.setAttribute('aria-label', rec ? '録音を停止して保存' : st === 'starting' ? '準備をやめる' : '録音を開始');
-    U.clear(btnDot).appendChild(H.icon(rec ? 'stop' : 'recBig'));
-    lcdStatus.textContent = LCD[st];
+    for (const id in modeBtns) modeBtns[id].disabled = st !== 'idle' && id !== mode;
+
+    let label, icon = 'recBig', aria, lcdS, msg = '';
+    if (st === 'starting') {
+      label = '準備中…'; aria = '準備をやめる'; lcdS = 'MIC ON…';
+      msg = 'マイクを準備しています。許可を求められたら「許可」を押してください';
+    } else if (st === 'stopping') {
+      label = '保存中…'; icon = 'stop'; aria = '保存中'; lcdS = 'SAVING…';
+    } else if (rec) {
+      label = '停止'; icon = 'stop'; aria = '録音を停止して保存'; lcdS = '● REC';
+      msg = R.standby ? 'さかのぼった音に続けて録音中。押すと保存して待機に戻ります' : 'もう一度押すと停止して保存します';
+    } else if (sb) {
+      label = '今の、保存!'; aria = '直前の音を保存'; lcdS = '◉ MIC ON';
+      msg = '押した瞬間から、過去' + retroSec + '秒ぶんを保存します';
+    } else if (mode === 'retro') {
+      label = '待機開始'; icon = 'mic'; aria = 'さかのぼり録音の待機を開始'; lcdS = 'MIC OFF';
+      msg = '待機中はマイクの音を直前' + retroSec + '秒ぶん覚え続けます(端末の外には出ません)';
+    } else {
+      label = '録音'; aria = '録音を開始'; lcdS = 'READY';
+    }
+    btnLabel.textContent = label;
+    btn.setAttribute('aria-label', aria);
+    U.clear(btnDot).appendChild(H.icon(icon, 'ic-' + icon));
+    lcdStatus.textContent = lcdS;
     lcdStatus.classList.toggle('blink', rec);
-    titleText.textContent = rec ? '録音中 - 鼻歌.exe' : '鼻歌.exe';
-    msgEl.textContent =
-      st === 'starting' ? 'マイクを準備しています。許可を求められたら「許可」を押してください' :
-      rec ? 'もう一度押すと停止して保存します' : '';
-    if (rec) {
-      lastTitleSec = -1;
+    lcdStatus.classList.toggle('pulse', sb);
+    titleText.textContent = rec ? '録音中 - 鼻歌.exe' : sb ? '待機中(マイクON) - 鼻歌.exe' : '鼻歌.exe';
+    msgEl.textContent = msg;
+    retroRow.hidden = mode !== 'retro' || rec || st === 'stopping';
+    standbyRow.hidden = !sb;
+    renderWake();
+    if (rec || sb) {
+      lastTitle = '';
       if (!raf) raf = requestAnimationFrame(loop);
     } else {
       if (raf) cancelAnimationFrame(raf);
       raf = null;
       peak = 0; shown = 0;
       segs.forEach(s => { s.className = ''; });
-      if (st === 'idle') lcdTime.textContent = '00:00.0';
+      if (st === 'idle') { lcdTime.textContent = '00:00.0'; lcdSub.textContent = ''; }
       document.title = '鼻歌.exe';
     }
   }
 
   function loop() {
-    const sec = R.elapsed();
-    lcdTime.textContent = U.fmtLcd(sec);
+    let t;
+    if (R.state === 'recording') {
+      const sec = R.elapsed(), rp = R.retroPart();
+      lcdTime.textContent = U.fmtLcd(sec);
+      lcdSub.textContent = rp > 0 ? 'さかのぼり ' + U.fmtDur(rp) + ' + 延長 ' + U.fmtDur(sec - rp) : '';
+      t = '● 録音中 ' + U.fmtDur(sec) + ' — 鼻歌.exe';
+    } else {
+      const b = Math.min(R.bufferedSec(), retroSec);
+      lcdTime.textContent = U.fmtLcd(b);
+      lcdSub.textContent = '記憶中:直前 ' + U.fmtDur(b) + ' / ' + U.fmtDur(retroSec);
+      t = '◉ 待機中 — 鼻歌.exe';
+    }
     const db = peak > 0 ? 20 * Math.log10(peak) : -100;
     const lit = Math.max(0, Math.min(SEGS, Math.round((db + 50) / 50 * SEGS)));
     shown = Math.max(lit, shown - 0.5);
@@ -129,9 +220,73 @@ H.screens = H.screens || {};
       const c = i < shown ? (i >= SEGS - 2 ? 'hot' : i >= SEGS - 7 ? 'warm' : 'on') : '';
       if (segs[i].className !== c) segs[i].className = c;
     }
-    const whole = Math.floor(sec);
-    if (whole !== lastTitleSec) { lastTitleSec = whole; document.title = '● 録音中 ' + U.fmtDur(sec) + ' — 鼻歌.exe'; }
+    if (t !== lastTitle) { lastTitle = t; document.title = t; }
     raf = requestAnimationFrame(loop);
+  }
+
+  // 画面を消さない設定がうまくいったかの表示
+  function renderWake() {
+    if (!wakeEl) return;
+    const st = R.state, s = H.wake.status;
+    const active = st === 'standby' || st === 'recording';
+    // Macは画面が消えても録音は止まらないので、注意はiPhoneだけ
+    const bad = U.isIOS && (s === 'unsupported' || s === 'failed');
+    let text = '';
+    if (active && bad) {
+      text = 'この端末では画面の自動ロックを止められませんでした。画面が消えると止まるので、設定 → 画面表示と明るさ → 自動ロック を長めにしてください';
+    } else if (st === 'standby' && s === 'on') {
+      text = '待機中は画面が自動で消えないようにしています';
+    }
+    wakeEl.textContent = text;
+    wakeEl.hidden = !text;
+    wakeEl.classList.toggle('warn', bad);
+  }
+
+  /* ---- 待機が止まったとき(アプリが裏に回った・電話など) ---- */
+  function onStandbyEnd(info) {
+    if (info.reason === 'user') return;
+    pendingResume = info;
+    if (document.visibilityState === 'visible') showResume();
+  }
+  function showResume() {
+    const info = pendingResume;
+    pendingResume = null;
+    if (!info || R.state !== 'idle') return;
+    H.app.go('record');
+    setMode('retro');
+    const why = { hidden: 'アプリが裏に回った', interrupted: '電話などで音が途切れた', ended: 'マイクが切れた' }[info.reason] || '中断された';
+    const useSec = Math.min(R.snapshotSec(), retroSec);
+    let cb = null;
+    const body = U.el('div', null, U.el('p', { class: 'msg' }, why + 'ため、さかのぼり録音の待機が止まりました。'));
+    if (useSec >= R.MIN_SEC) {
+      cb = U.el('input', { type: 'checkbox' });
+      body.appendChild(U.el('label', { class: 'check' }, cb, U.el('span', null, '止まる前の ' + U.fmtDur(useSec) + ' を保存する')));
+    }
+    body.appendChild(U.el('p', { class: 'muted' }, '再開すると、マイクがまたONになります。'));
+    let handled = false;
+    function finish(resume) {
+      if (handled) return;
+      handled = true;
+      // ※ 保存は待機の再開より先に(再開すると残しておいた音が片付けられるため)
+      const saving = cb && cb.checked ? R.saveSnapshot(retroSec, { constraints: G.snapshot() }) : (R.dropSnapshot(), null);
+      if (resume && R.state === 'idle') R.startStandby();
+      if (saving) {
+        saving.then(idea => {
+          if (!idea) return;
+          if (resume) U.toast('止まる前の音を保存しました');
+          else H.screens.list.openEditor(idea.id, { fresh: true });
+        }).catch(onError);
+      }
+    }
+    U.openDialog({
+      title: '待機を再開しますか?',
+      body,
+      buttons: [
+        { label: 'やめておく', onClick: d => { finish(false); d.close('no'); } },
+        { label: '待機を再開', class: 'primary', onClick: d => { finish(true); d.close('resume'); } }
+      ],
+      onClose: () => finish(false)
+    });
   }
 
   const REASON = {

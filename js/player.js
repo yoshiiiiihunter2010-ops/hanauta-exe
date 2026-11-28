@@ -28,6 +28,7 @@ window.H = window.H || {};
     } catch (e) { /* noop */ }
   }
 
+  P.unlock = unlock;
   P.isPlaying = id => P.id === id && !a.paused;
   P.progress = () => (a.duration && isFinite(a.duration) ? a.currentTime / a.duration : 0);
   P.current = () => a.currentTime || 0;
