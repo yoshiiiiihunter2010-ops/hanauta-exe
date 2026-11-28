@@ -52,6 +52,7 @@ H.screens = H.screens || {};
     }
     const n = await H.recorder.recoverDrafts();
     if (n) U.toast('中断されていた録音を ' + n + ' 件 復元しました', 5000);
+    H.transfer.checkReminder();
 
     // iPhoneのSafariで直接開いているときは、ホーム画面への追加をすすめる
     if (U.isIOS && !U.isStandalone && !U.lsGet('hanauta.noteClosed', 0)) {
@@ -116,7 +117,7 @@ H.screens = H.screens || {};
         item('note', '鼻歌.exe について', showAbout),
         item('list', '使い方', A.showHelp),
         U.el('hr'),
-        item(null, '書き出し・読み込み', null, '段階4で追加'),
+        item('list', '書き出し・読み込み', () => H.transfer.openMenu()),
         item(null, '縛りの候補を編集', null, '段階6で追加'),
         U.el('hr'),
         item('dice', '更新を確認 / 再読み込み', checkUpdate)));
@@ -177,7 +178,13 @@ H.screens = H.screens || {};
           li('新しい順に並びます。▶で再生、★でお気に入り。'),
           li('行をタップするとメモ・タグの編集や削除ができます。'),
           li('検索欄・★・タグで絞り込めます。'),
-          li('「掘り起こしガチャ」で、表示中のアイデアからランダムに1つ再生。古いもの・聴き返していないものが出やすくなっています。')))
+          li('「掘り起こしガチャ」で、表示中のアイデアからランダムに1つ再生。古いもの・聴き返していないものが出やすくなっています。')),
+        U.el('p', { class: 'lbl' }, '書き出し・読み込み'),
+        U.el('ul', null,
+          li('1件:一覧で録音をタップ →「書き出し」でWAV。Reaper や GarageBand にそのままドラッグできます。'),
+          li('まとめて:一覧の「選んで書き出す」、またはスタートメニュー →「書き出し・読み込み」→「全部をZIPで書き出す」。'),
+          li('iPhoneでは共有シートが開くので、AirDrop で Mac に送るか「ファイルに保存」へ。'),
+          li('Macのアプリで「ZIPを読み込む」と、録音・メモ・タグ・縛りが一覧に入ります。同じ録音は二重に入りません。')))
     });
   };
 

@@ -108,6 +108,8 @@ window.H = window.H || {};
       emit('add', idea.id);
     },
     update: async function (idea, opts) {
+      // メモ・タグ・★などを変えた日時(読み込み時に、どちらが新しいか判断するのに使う)
+      if (!(opts && (opts.silent || opts.keepUpdatedAt))) idea.updatedAt = Date.now();
       await H.db.putIdea(idea);
       const i = this.list.findIndex(x => x.id === idea.id);
       if (i >= 0) this.list[i] = idea;

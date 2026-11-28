@@ -102,6 +102,23 @@ H.screens = H.screens || {};
     root.appendChild(lastWin);
   }
 
+  // お知らせの帯(バックアップの案内など)。key ごとに1つ
+  const banners = {};
+  S.showBanner = function (key, content, actions) {
+    S.hideBanner(key);
+    const acts = (actions || []).map(a => U.el('button', {
+      class: 'btn sm ' + (a.class || ''), type: 'button',
+      on: { click: () => { S.hideBanner(key); if (a.onClick) a.onClick(); } }
+    }, a.label));
+    const el = U.el('div', { class: 'note-banner' }, U.el('div', { class: 'note-text' }, content,
+      acts.length ? U.el('div', { class: 'note-actions' }, acts) : null));
+    root.insertBefore(el, consWin); // 録音ボタンを押し下げないよう、録音の窓の下に出す
+    banners[key] = el;
+  };
+  S.hideBanner = function (key) {
+    if (banners[key]) { banners[key].remove(); delete banners[key]; }
+  };
+
   S.showNote = function (content) {
     U.clear(noteEl);
     if (!content) { noteEl.hidden = true; return; }

@@ -9,8 +9,10 @@ H.screens = H.screens || {};
   const U = H.util, P = H.player;
   const PRESET_TAGS = ['明るい', '暗い', '不穏', 'ノリ', 'サビ候補', '歌詞あり', 'メロ', 'リフ', 'リズム'];
   const S = { filter: { q: '', fav: false, tags: [] }, PRESET_TAGS };
-  let root, listEl, chipsEl, searchEl, favBtn, statsEl, storageEl, digBtn, digInfo;
+  let root, listEl, chipsEl, searchEl, favBtn, statsEl, storageEl, digBtn, digInfo, selBtn, selBar;
   let rows = {};
+  let selecting = false;
+  const selected = new Set();
 
   S.init = function (el) {
     root = el;
@@ -36,6 +38,8 @@ H.screens = H.screens || {};
       on: { click: () => H.dig.open(S.filtered) }
     }, H.icon('pick'), '掘り起こしガチャ');
     digInfo = U.el('span', { class: 'dig-info' }, '');
+    selBtn = U.el('button', { class: 'btn sm sel-btn', type: 'button', on: { click: () => S.startSelect() } }, H.icon('check'), '選んで書き出す');
+    selBar = U.el('div', { class: 'sel-bar win', hidden: true });
     statsEl = U.el('div', { class: 'stats' });
     listEl = U.el('ul', { class: 'idea-list' });
     storageEl = U.el('div', { class: 'storage' });
@@ -43,8 +47,9 @@ H.screens = H.screens || {};
       U.el('div', { class: 'win-title' }, H.icon('list', 'title-icon'), U.el('span', { class: 'win-title-text' }, 'アイデア一覧.exe')),
       U.el('div', { class: 'win-body' },
         U.el('div', { class: 'search-row' }, U.el('span', { class: 'search-ico' }, H.icon('search')), searchEl, favBtn),
-        chipsEl, U.el('div', { class: 'dig-row' }, digBtn, digInfo), statsEl, listEl, storageEl));
+        chipsEl, U.el('div', { class: 'dig-row' }, digBtn, digInfo), U.el('div', { class: 'stats-row' }, statsEl, selBtn), listEl, storageEl));
     root.appendChild(win);
+    root.appendChild(selBar);
   }
 
   /* ---- 絞り込み ---- */
@@ -102,7 +107,54 @@ H.screens = H.screens || {};
       shown.forEach(i => listEl.appendChild(row(i)));
     }
     updatePlay();
+    renderSelBar();
   }
+
+  /* ---- 選んで書き出す ---- */
+  S.startSelect = function () {
+    selecting = true;
+    selected.clear();
+    render();
+  };
+  function stopSelect() {
+    selecting = false;
+    selected.clear();
+    render();
+  }
+  function toggleSel(id) {
+    if (selected.has(id)) selected.delete(id); else selected.add(id);
+    const r = rows[id];
+    if (r) {
+      r.li.classList.toggle('is-selected', selected.has(id));
+      r.check.setAttribute('aria-checked', String(selected.has(id)));
+    }
+    renderSelBar();
+  }
+  function renderSelBar() {
+    root.classList.toggle('is-selecting', selecting);
+    selBtn.hidden = selecting || !H.ideas.list.length;
+    U.clear(selBar);
+    selBar.hidden = !selecting;
+    if (!selecting) return;
+    // 消えた録音は選択から外す
+    Array.from(selected).forEach(id => { if (!H.ideas.has(id)) selected.delete(id); });
+    const shown = S.filtered();
+    const allOn = shown.length > 0 && shown.every(i => selected.has(i.id));
+    let size = 0;
+    selected.forEach(id => { const i = H.ideas.get(id); if (i) size += i.size || 0; });
+    selBar.appendChild(U.el('div', { class: 'sel-info' }, selected.size + '件を選択中' + (selected.size ? '(' + U.fmtBytes(size) + ')' : '')));
+    selBar.appendChild(U.el('div', { class: 'sel-acts' },
+      U.el('button', {
+        class: 'btn sm', type: 'button',
+        on: { click: () => { shown.forEach(i => { if (allOn) selected.delete(i.id); else selected.add(i.id); }); render(); } }
+      }, allOn ? '選択を解除' : '表示中を全部選ぶ'),
+      U.el('button', { class: 'btn sm', type: 'button', on: { click: stopSelect } }, 'やめる'),
+      U.el('button', {
+        class: 'btn sm primary', type: 'button', disabled: !selected.size,
+        on: { click: () => H.transfer.exportZip(H.ideas.list.filter(i => selected.has(i.id)), { onDone: stopSelect }) }
+      }, 'ZIPで書き出す')));
+  }
+
   function resetFilter() {
     S.filter = { q: '', fav: false, tags: [] };
     searchEl.value = '';
@@ -129,16 +181,21 @@ H.screens = H.screens || {};
     const tags = (i.tags || []).length
       ? U.el('span', { class: 'idea-tags' }, i.tags.map(t => U.el('span', { class: 'tag' }, '#' + t))) : null;
     const info = U.el('button', {
-      class: 'idea-info', type: 'button', 'aria-label': U.fmtShort(i.createdAt) + ' のメモ・タグを編集',
-      on: { click: () => S.openEditor(i.id) }
+      class: 'idea-info', type: 'button',
+      'aria-label': U.fmtShort(i.createdAt) + (selecting ? ' を選ぶ' : ' のメモ・タグを編集'),
+      on: { click: () => (selecting ? toggleSel(i.id) : S.openEditor(i.id)) }
     }, meta, memo, tags);
+    const check = U.el('button', {
+      class: 'sel-check', type: 'button', role: 'checkbox', 'aria-checked': String(selected.has(i.id)), 'aria-label': '選ぶ',
+      on: { click: () => toggleSel(i.id) }
+    }, H.icon('check'));
     const prog = U.el('div', {
       class: 'prog seekable', on: {
         click: e => { const r = prog.getBoundingClientRect(); P.seek((e.clientX - r.left) / r.width); }
       }
     }, U.el('i'));
-    const li = U.el('li', { class: 'idea' }, play, info, fav, prog);
-    rows[i.id] = { li, play, prog, playing: null };
+    const li = U.el('li', { class: 'idea' + (selected.has(i.id) ? ' is-selected' : '') }, play, info, selecting ? check : fav, prog);
+    rows[i.id] = { li, play, prog, check, playing: null };
     return li;
   }
 
@@ -263,12 +320,21 @@ H.screens = H.screens || {};
       U.el('div', { class: 'tag-add' }, newTag, addBtn),
       (idea.constraints ? [U.el('div', { class: 'lbl' }, '縛り'), consBox] : null));
 
+    // 書き出し用に、WAVを先に読み込んでおく(iPhoneでは共有をタップの直後に開く必要があるため)
+    let wavBuf = null;
+    H.db.getAudio(id).then(b => { wavBuf = b; }).catch(() => {});
+    function exportWav() {
+      if (!wavBuf) { U.toast('準備中です。もう一度押してください'); return; }
+      H.transfer.exportOne(H.ideas.get(id) || idea, wavBuf);
+    }
+
     const d = U.openDialog({
       title: fresh ? '保存しました!' : 'アイデアの編集',
       className: 'editor' + (fresh ? ' is-fresh' : ''),
       body,
       buttons: [
         { label: '削除', class: 'danger push-left', onClick: () => del() },
+        { label: '書き出し', onClick: exportWav },
         { label: fresh ? 'スキップ' : '閉じる', id: 'okBtn', class: 'primary', value: 'ok' }
       ],
       onClose: commit

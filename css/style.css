@@ -538,6 +538,34 @@ body.is-recording .tb-btn[data-tab="record"]::before { background: var(--rec); a
 .dialog-foot .fav-foot.is-on { color: var(--yellow); }
 .dialog-foot .fav-foot .px-icon { width: 22px; }
 
+/* ---------- 段階4:書き出し・読み込み ---------- */
+.stats-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 10px; }
+.stats-row .stats { margin: 0; }
+.sel-btn .px-icon { width: 13px; }
+.sel-check {
+  width: 44px; height: 44px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; cursor: pointer; touch-action: manipulation;
+}
+.sel-check .px-icon { width: 20px; padding: 4px; box-sizing: content-box; background: var(--win); box-shadow: var(--bevel-in); color: transparent; }
+.idea.is-selected { box-shadow: var(--bevel-in), 0 0 0 2px var(--mint); }
+.idea.is-selected .sel-check .px-icon { color: var(--mint); }
+.sel-bar {
+  position: fixed; z-index: 25; left: 50%; transform: translateX(-50%);
+  width: min(544px, calc(100% - 16px));
+  bottom: calc(var(--taskbar-h) + var(--safe-b) + 6px);
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; margin: 0;
+}
+.sel-info { font-size: 14px; color: var(--mint); }
+.sel-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.sel-acts .primary { margin-left: auto; }
+.screen.is-selecting { padding-bottom: 96px; }
+.note-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.xfer-bar { height: 10px; margin: 8px 0; }
+.xfer-action { margin-top: 12px; }
+.xfer-action .btn.big { font-size: 17px; }
+.xfer-menu .btn { width: 100%; }
+.xfer-menu p.muted { margin: 6px 0 4px; font-size: 13px; }
+
 /* ---------- 動きを減らす設定の人向け ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
