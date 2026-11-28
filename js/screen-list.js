@@ -176,7 +176,8 @@ H.screens = H.screens || {};
       U.el('span', { class: 'idea-dur' }, U.fmtDur(i.duration)),
       i.constraints ? U.el('span', { class: 'badge cons', title: '縛り付き' }, '縛') : null,
       i.source === 'retro' ? U.el('span', { class: 'badge retro', title: 'さかのぼり録音' }, 'さかのぼり') : null,
-      i.source === 'recovered' ? U.el('span', { class: 'badge recov', title: '中断から復元' }, '復元') : null);
+      i.source === 'recovered' ? U.el('span', { class: 'badge recov', title: '中断から復元' }, '復元') : null,
+      i.midi && i.midi.notes && i.midi.notes.length ? U.el('span', { class: 'badge midi', title: 'MIDIあり' }, 'MIDI') : null);
     const memo = U.el('span', { class: 'idea-memo' + (i.memo ? '' : ' is-empty') }, i.memo || '(メモなし)');
     const tags = (i.tags || []).length
       ? U.el('span', { class: 'idea-tags' }, i.tags.map(t => U.el('span', { class: 'tag' }, '#' + t))) : null;
@@ -312,13 +313,31 @@ H.screens = H.screens || {};
     }
     renderCons();
 
+    // 鼻歌 → MIDI
+    const midiBox = U.el('div', { class: 'ed-midi' });
+    function renderMidi() {
+      U.clear(midiBox);
+      const m = (H.ideas.get(id) || idea).midi;
+      const text = m && m.notes
+        ? 'BPM ' + m.bpm + ' ・ ' + (m.key && m.key[0] ? m.key[0].name + '?' : 'キー不明') + ' ・ 音 ' + m.notes.length + '個'
+        : '鼻歌から音程を読み取って、MIDIにします';
+      midiBox.appendChild(U.el('div', { class: 'muted' }, text));
+      midiBox.appendChild(U.el('button', {
+        class: 'btn sm', type: 'button',
+        on: { click: async () => { await persist(); H.midi.open(id); } } // メモをファイル名に使えるよう、先に保存
+      }, H.icon('note'), m ? 'MIDIを開く' : 'MIDIに変換'));
+    }
+    renderMidi();
+    const unsubIdeas = H.ideas.onChange((kind, cid) => { if (cid === id && kind === 'update') renderMidi(); });
+
     const body = U.el('div', { class: 'editor-body' },
       fresh ? U.el('p', { class: 'fresh-note' }, '録音は保存済みです。メモやタグは付けなくてもOK。') : null,
       head,
       U.el('label', { class: 'lbl' }, 'メモ'), memoIn,
       U.el('div', { class: 'lbl' }, 'タグ'), tagWrap,
       U.el('div', { class: 'tag-add' }, newTag, addBtn),
-      (idea.constraints ? [U.el('div', { class: 'lbl' }, '縛り'), consBox] : null));
+      (idea.constraints ? [U.el('div', { class: 'lbl' }, '縛り'), consBox] : null),
+      U.el('div', { class: 'lbl' }, '鼻歌→MIDI'), midiBox);
 
     // 書き出し用に、WAVを先に読み込んでおく(iPhoneでは共有をタップの直後に開く必要があるため)
     let wavBuf = null;
@@ -342,17 +361,23 @@ H.screens = H.screens || {};
 
     function markDirty() { dirty = true; if (d && d.okBtn) d.okBtn.textContent = 'OK'; }
 
-    async function commit() {
-      unsubPlay();
+    // 入力中の内容を保存する(閉じたとき・MIDIを開く前)
+    async function persist() {
       if (deleted || !dirty) return;
       if (newTag.value.trim()) addTag();
       const cur = H.ideas.get(id);
       if (!cur) return;
+      dirty = false;
       cur.memo = draft.memo.trim();
       cur.tags = draft.tags;
       cur.fav = draft.fav;
       cur.constraints = draft.constraints;
       try { await H.ideas.update(cur); } catch (e) { U.toast('保存に失敗しました'); }
+    }
+    async function commit() {
+      unsubPlay();
+      unsubIdeas();
+      await persist();
     }
 
     async function del() {

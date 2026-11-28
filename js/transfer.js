@@ -103,6 +103,10 @@ window.H = window.H || {};
     if (i.tags && i.tags.length) L.push('  タグ:' + i.tags.map(t => '#' + t).join(' '));
     if (i.source === 'retro') L.push('  種類:さかのぼり録音(押す前の ' + U.fmtDur(i.retroSec || 0) + ' を含む)');
     if (i.source === 'recovered') L.push('  種類:中断から復元した録音');
+    if (i.midi && i.midi.notes && i.midi.notes.length) {
+      const k = (i.midi.key || []).map(x => x.name + '?').join(' / ');
+      L.push('  MIDI:BPM ' + i.midi.bpm + ' ・ クオンタイズ ' + ({ none: 'なし', 8: '8分', 16: '16分' }[i.midi.quant] || '') + (k ? ' ・ 推定キー ' + k : ''));
+    }
     if (i.constraints) {
       L.push('  縛り(' + (i.constraints.levelName || '') + '):');
       i.constraints.items.forEach(x => L.push('    ' + x.name + ':' + x.text));
@@ -237,11 +241,28 @@ window.H = window.H || {};
       lastPlayedAt: num(m.lastPlayedAt, null),
       source: SOURCES.indexOf(m.source) >= 0 ? m.source : 'import',
       retroSec: num(m.retroSec, 0),
+      midi: cleanMidi(m.midi),
       updatedAt: num(m.updatedAt, 0),
       v: 1
     };
   }
-  const sig = i => [i.memo || '', (i.tags || []).join('\u0001'), !!i.fav, JSON.stringify(i.constraints || null)].join('\u0002');
+  function cleanMidi(x) {
+    if (!x || !Array.isArray(x.notes)) return null;
+    const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+    return {
+      bpm: Math.max(30, Math.min(300, num(x.bpm, 120))),
+      quant: ['none', '8', '16'].indexOf(x.quant) >= 0 ? x.quant : 'none',
+      detail: ['fine', 'normal', 'rough'].indexOf(x.detail) >= 0 ? x.detail : 'normal',
+      phase: num(x.phase, null),
+      notes: x.notes.slice(0, 20000).filter(n => Array.isArray(n) && n.length >= 4)
+        .map(n => [num(n[0], 0), num(n[1], 0), Math.max(0, Math.min(127, Math.round(num(n[2], 60)))), Math.max(1, Math.min(127, Math.round(num(n[3], 90))))]),
+      key: Array.isArray(x.key) ? x.key.slice(0, 2).map(k => ({ tonic: Math.round(num(k.tonic, 0)) % 12, mode: k.mode === 'minor' ? 'minor' : 'major', name: String(k.name || ''), score: num(k.score, 0) })) : [],
+      tuning: num(x.tuning, 0),
+      at: num(x.at, 0)
+    };
+  }
+  const sig = i => [i.memo || '', (i.tags || []).join('\u0001'), !!i.fav, JSON.stringify(i.constraints || null),
+    i.midi ? [i.midi.bpm, i.midi.quant, i.midi.notes.length].join(',') : ''].join('\u0002');
 
   T.importFrom = async function (src, isZip) {
     let z;
@@ -336,6 +357,7 @@ window.H = window.H || {};
         const local = H.ideas.get(x.local.id);
         if (!local) continue;
         local.memo = c.memo; local.tags = c.tags; local.fav = c.fav; local.constraints = c.constraints;
+        if (c.midi) local.midi = c.midi;
         local.playCount = Math.max(local.playCount || 0, c.playCount);
         local.updatedAt = c.updatedAt || Date.now();
         await H.ideas.update(local, { keepUpdatedAt: true });
