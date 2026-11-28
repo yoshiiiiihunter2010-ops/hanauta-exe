@@ -48,7 +48,7 @@ H.screens = H.screens || {};
     noteEl = U.el('div', { class: 'note-banner', hidden: true });
     root.appendChild(noteEl);
 
-    titleText = U.el('span', { class: 'win-title-text' }, '鼻歌.exe');
+    titleText = U.el('span', { class: 'win-title-text' }, U.exe('鼻歌.exe'));
     const help = U.el('button', {
       class: 'ctl', type: 'button', 'aria-label': '使い方',
       on: { click: () => H.app.showHelp() }
@@ -198,7 +198,7 @@ H.screens = H.screens || {};
     lcdStatus.textContent = lcdS;
     lcdStatus.classList.toggle('blink', rec);
     lcdStatus.classList.toggle('pulse', sb);
-    titleText.textContent = rec ? '録音中 - 鼻歌.exe' : sb ? '待機中(マイクON) - 鼻歌.exe' : '鼻歌.exe';
+    U.append(U.clear(titleText), U.exe(rec ? '録音中 - 鼻歌.exe' : sb ? '待機中(マイクON) - 鼻歌.exe' : '鼻歌.exe'));
     msgEl.textContent = msg;
     retroRow.hidden = mode !== 'retro' || rec || st === 'stopping';
     standbyRow.hidden = !sb;

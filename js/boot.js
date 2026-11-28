@@ -49,11 +49,12 @@ window.H = window.H || {};
   };
 
   function pick() {
+    const lines = H.custom ? H.custom.bootLines(LINES) : LINES; // 編集画面で書き換えた文があればそちら
     const last = U.lsGet(LAST, -1);
     let i;
-    do { i = Math.floor(Math.random() * LINES.length); } while (LINES.length > 1 && i === last);
+    do { i = Math.floor(Math.random() * lines.length); } while (lines.length > 1 && i === last);
     U.lsSet(LAST, i);
-    return LINES[i];
+    return lines[i];
   }
 
   // force: スタートメニューから「見る」ときは、設定に関係なく出す
@@ -73,7 +74,7 @@ window.H = window.H || {};
       const cursor = U.el('span', { class: 'boot-cursor' });
       const splash = U.el('div', { class: 'boot-splash' },
         U.el('div', { class: 'boot-sun' }), U.el('div', { class: 'boot-grid' }),
-        U.el('div', { class: 'boot-logo' }, '鼻歌', U.el('span', null, '.exe')),
+        U.el('div', { class: 'boot-logo' }, '鼻歌', U.el('span', null, U.el('i', { class: 'exe-dot' }, '.'), 'exe')),
         U.el('div', { class: 'boot-sub' }, 'HANAUTA OPERATING SYSTEM'),
         U.el('div', { class: 'boot-msg' }, '「' + pick() + '」'),
         U.el('div', { class: 'boot-bar' }, U.el('i')),

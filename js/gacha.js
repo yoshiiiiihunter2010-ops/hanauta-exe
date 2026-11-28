@@ -18,7 +18,8 @@ window.H = window.H || {};
   }
 
   // 段階6で「自分で編集した候補」に差し替えられるよう、データの取り出し口を1か所にしておく
-  G.data = () => H.gachaData || H.gachaDefaults;
+  // 初期データ + 自分で編集した内容(custom.js)
+  G.data = () => (H.custom ? H.custom.gacha() : H.gachaDefaults);
   G.levels = () => G.data().levels;
   G.levelDef = id => G.levels().find(l => l.id === (id || G.level)) || G.levels()[1];
   G.categories = () => G.data().categories;
@@ -76,6 +77,11 @@ window.H = window.H || {};
     }
     return line;
   }
+  // 編集画面の「試しに作る」用:ある項目の候補を1つ作る
+  G.sample = function (catId, slotId, level) {
+    const cat = G.cat(catId), slot = G.slot(catId, slotId);
+    return cat && slot ? gen(cat, slot, level || G.level).text : '';
+  };
   G.randomValue = function (line) {
     const cat = G.cat(line.cat), slot = G.slot(line.cat, line.slot);
     return cat && slot ? gen(cat, slot, G.level).text : line.text;
@@ -95,7 +101,9 @@ window.H = window.H || {};
     const result = keepAll ? cur.slice() : cur.filter(l => l.locked);
     const used = new Set(result.map(l => l.slot));
     const fresh = [];
-    const avail = cat.slots.filter(s => hasItems(s, lv));
+    // 出やすさ 0 の項目は出さない(編集画面で 0 にしたもの)
+    const wOf = s => (typeof s.weight === 'number' ? s.weight : 1);
+    const avail = cat.slots.filter(s => hasItems(s, lv) && wOf(s) > 0);
     function add(slot) {
       let line, tries = 0;
       do { line = gen(cat, slot, lv); } while (tries++ < 8 && result.some(r => r.text === line.text));
@@ -109,7 +117,7 @@ window.H = window.H || {};
     while (result.length < target) {
       const cands = avail.filter(s => s.multi || !used.has(s.id));
       if (!cands.length) break;
-      add(U.pickWeighted(cands, s => s.weight || 1));
+      add(U.pickWeighted(cands, wOf));
     }
     const order = cat.slots.map(s => s.id);
     result.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));

@@ -665,6 +665,87 @@ body.is-recording .tb-btn[data-tab="record"]::before { background: var(--rec); a
 @keyframes bootbar { to { left: 100%; } }
 .boot-foot { position: absolute; bottom: calc(var(--safe-b) + 26px); font-size: 12px; color: #cdbbe8; opacity: .8; }
 
+/* ---------- 段階6:縛りエディタ ---------- */
+.dialog.edit-dlg { width: min(100%, 620px); }
+.ed-tabs { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+.ed-cats { margin: 8px 0 10px; }
+.slot-edit { margin-bottom: 8px; background: var(--win-deep); box-shadow: var(--bevel-in); }
+.slot-edit > summary {
+  list-style: none; display: flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px 12px; cursor: pointer;
+}
+.slot-edit > summary::-webkit-details-marker { display: none; }
+.slot-edit > summary::before { content: '+'; width: 1em; flex: none; color: var(--cyan); }
+.slot-edit[open] > summary::before { content: '−'; }
+.se-name { color: var(--yellow); }
+.se-cnt { flex: 1; text-align: right; font-size: 12px; color: var(--muted); }
+.se-body { padding: 2px 12px 12px; }
+.se-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; font-size: 14px; }
+.field.num { width: 72px; min-height: 40px; padding: 6px; text-align: center; }
+.list-edit { margin: 10px 0; }
+.le-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.le-label { font-size: 14px; color: var(--cyan); }
+.cnt { font-size: 12px; color: var(--muted); flex: none; }
+.list-area { min-height: 96px; line-height: 1.6; resize: vertical; font-family: inherit; }
+.le-hint { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.se-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.sample { margin: 10px 0; }
+.sample-list { margin: 6px 0 0; padding-left: 1.2em; font-size: 14px; line-height: 1.7; color: var(--yellow); }
+.word-block { margin: 14px 0; padding-top: 10px; border-top: 2px dashed var(--line); }
+.count-grid { display: grid; grid-template-columns: auto repeat(3, 1fr); gap: 6px; align-items: center; }
+.cg-h { font-size: 13px; text-align: center; color: var(--muted); }
+.count-grid .field.num { width: 100%; }
+.bpm-row-ed .lvn { width: 3.5em; color: var(--cyan); }
+.bpm-f { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.bpm-f .field.num { width: 64px; }
+.ed-status { margin-right: auto; align-self: center; font-size: 13px; color: var(--mint); }
+.gacha-edit { margin-top: 12px; text-align: right; }
+.gacha-edit .px-icon { width: 13px; }
+
+/* ---------- 段階6:デザインの仕上げ ---------- */
+/* 「鼻歌.exe」の点の後ろを詰める */
+.exe-dot { margin-right: -0.28em; font-style: normal; }
+/* 窓がポンと開く */
+.overlay.is-in .dialog { animation: winopen .16s steps(3); }
+@keyframes winopen { from { transform: scale(.9); opacity: .3; } to { transform: none; opacity: 1; } }
+/* 背景にうっすら走査線(ブラウン管っぽさ) */
+.bg::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(180deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px);
+}
+/* 一覧が空のときの絵 */
+.empty-ico { width: 44px; color: #4e4375; margin-bottom: 6px; }
+/* マウスで触ったとき */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not([disabled]), .tb-btn:hover, .seg-btn:hover:not([disabled]), .chip:hover, .ctl:hover, .sel-check:hover { filter: brightness(1.18); }
+  .idea-info:hover .idea-memo { color: #fff; }
+  /* 90年代っぽい太いスクロールバー */
+  ::-webkit-scrollbar { width: 16px; height: 16px; }
+  ::-webkit-scrollbar-track { background: repeating-conic-gradient(#1d1636 0% 25%, #2a2148 0% 50%) 0 0 / 4px 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--face); box-shadow: inset -2px -2px 0 var(--sh), inset 2px 2px 0 var(--hl); }
+  ::-webkit-scrollbar-corner { background: var(--face); }
+}
+/* 広い画面だけ:左にデスクトップアイコン */
+#desktop-icons { display: none; }
+@media (min-width: 1000px) {
+  #desktop-icons {
+    display: flex; flex-direction: column; gap: 14px;
+    position: fixed; left: 16px; top: 20px; z-index: 5; width: 120px;
+  }
+}
+.dt-icon {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 6px 4px; border: 0; background: none; cursor: pointer; color: #fff;
+}
+.dt-pic {
+  display: grid; place-items: center; width: 48px; height: 48px;
+  background: rgba(20, 12, 40, .55); box-shadow: var(--bevel-out);
+}
+.dt-pic .px-icon { width: 26px; color: var(--yellow); }
+.dt-label { font-size: 12px; line-height: 1.3; text-align: center; white-space: nowrap; text-shadow: 1px 1px 0 #000, 0 0 6px #000; padding: 1px 3px; }
+.dt-icon:focus-visible { outline: none; }
+.dt-icon:focus-visible .dt-label, .dt-icon:active .dt-label { background: #23729a; outline: 1px dotted #fff; }
+
 /* ---------- 動きを減らす設定の人向け ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -5,7 +5,7 @@
  *   アプリを更新したら、下の VERSION の数字を必ず上げること。
  *   数字が変わると、端末側が「新しい版がある」と気づいて「更新する」ボタンが出ます。
  */
-const VERSION = '0.4.2';
+const VERSION = '1.0.0';
 const CACHE = 'hanauta-' + VERSION;
 const FILES = [
   './',
@@ -14,6 +14,7 @@ const FILES = [
   'css/style.css',
   'js/util.js',
   'js/icons.js',
+  'js/custom.js',
   'js/boot.js',
   'js/db.js',
   'js/wav.js',
@@ -30,6 +31,7 @@ const FILES = [
   'js/transfer.js',
   'js/pitch.js',
   'js/midi.js',
+  'js/editor.js',
   'js/app.js',
   'fonts/DotGothic16-Regular.woff2',
   'icons/icon-192.png',

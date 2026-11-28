@@ -42,6 +42,7 @@ H.screens = H.screens || {};
     setupKeys();
     setupClock();
     document.getElementById('start-btn').addEventListener('click', toggleStart);
+    setupDesktop();
     setupServiceWorker();
     A.go('record');
     document.body.classList.add('is-ready');
@@ -95,6 +96,18 @@ H.screens = H.screens || {};
     });
   }
 
+  /* ---------- 広い画面(Mac)のデスクトップアイコン ---------- */
+  function setupDesktop() {
+    const nav = U.el('nav', { id: 'desktop-icons', 'aria-label': 'デスクトップ' });
+    [['note', '鼻歌.exe', () => A.go('record')], ['dice', '縛りガチャ.exe', () => A.go('gacha')],
+      ['list', 'アイデア一覧.exe', () => A.go('list')], ['pencil', '縛りエディタ.exe', () => H.editor.open()],
+      ['search', '読んでね.txt', () => A.showHelp()]].forEach(([icon, label, fn]) => {
+      nav.appendChild(U.el('button', { class: 'dt-icon', type: 'button', on: { click: fn } },
+        U.el('span', { class: 'dt-pic' }, H.icon(icon)), U.el('span', { class: 'dt-label' }, U.exe(label))));
+    });
+    document.body.appendChild(nav);
+  }
+
   /* ---------- タスクバーの時計 ---------- */
   function setupClock() {
     const el = document.getElementById('clock');
@@ -112,13 +125,13 @@ H.screens = H.screens || {};
       on: { click: () => { closeStart(); if (fn) fn(); } }
     }, icon ? H.icon(icon) : U.el('span', { class: 'px-icon' }), U.el('span', null, label), note ? U.el('small', null, note) : null);
     startMenu = U.el('div', { class: 'start-menu win', role: 'menu' },
-      U.el('div', { class: 'sm-side', 'aria-hidden': 'true' }, U.el('span', null, '鼻歌', U.el('b', null, '.exe'))),
+      U.el('div', { class: 'sm-side', 'aria-hidden': 'true' }, U.el('span', null, '鼻歌', U.el('b', null, U.el('i', { class: 'exe-dot' }, '.'), 'exe'))),
       U.el('div', { class: 'sm-items' },
         item('note', '鼻歌.exe について', showAbout),
         item('list', '使い方', A.showHelp),
         U.el('hr'),
         item('list', '書き出し・読み込み', () => H.transfer.openMenu()),
-        item(null, '縛りの候補を編集', null, '段階6で追加'),
+        item('pencil', '縛りの候補・単語リストを編集', () => H.editor.open()),
         U.el('hr'),
         item('note', '起動画面:' + (H.boot.enabled() ? 'ON' : 'OFF'), toggleBoot),
         item('dice', '更新を確認 / 再読み込み', checkUpdate)));
@@ -148,7 +161,7 @@ H.screens = H.screens || {};
     U.alert({
       title: '鼻歌.exe について',
       body: U.el('div', { class: 'about' },
-        U.el('p', { class: 'about-logo' }, H.icon('note'), ' 鼻歌.exe'),
+        U.el('p', { class: 'about-logo' }, H.icon('note'), ' ', U.exe('鼻歌.exe')),
         U.el('p', null, 'バージョン:' + (ver || '(オフライン機能なしで動作中)')),
         U.el('p', null, '録音・メモ・タグは、この端末のこのブラウザの中にだけ保存されます。インターネットには送信されません。'),
         U.el('p', null, '保存した録音:' + H.ideas.list.length + '件 / ' + U.fmtBytes(s.own)),
@@ -181,7 +194,8 @@ H.screens = H.screens || {};
           li('カテゴリごとの「1つ引く/引き直す」「追加」、1行ずつの引き直しもできます。'),
           li('鍵のボタンでロックすると、引き直しても残ります。'),
           li('制限時間が出たら「タイマー開始」で時間を計れます。'),
-          li('縛りがある状態で録音すると、その縛りが録音に記録されます。')),
+          li('縛りがある状態で録音すると、その縛りが録音に記録されます。'),
+          li('候補や単語リストは「縛りの候補・単語リストを編集」で自由に書き換えられます(ガチャ画面の下、またはスタートメニュー)。')),
         U.el('p', { class: 'lbl' }, '一覧'),
         U.el('ul', null,
           li('新しい順に並びます。▶で再生、★でお気に入り。'),

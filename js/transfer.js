@@ -167,7 +167,8 @@ window.H = window.H || {};
       const now = Date.now();
       const head = '鼻歌.exe 書き出し ' + U.fmtDate(now) + ' ・ ' + meta.length + '件\n\n';
       z.add('アイデア一覧.txt', enc('﻿' + head + text.join('\n\n') + '\n'), new Date(now));
-      z.add('hanauta.json', enc(JSON.stringify({ app: 'hanauta-exe', format: 1, exportedAt: now, ideas: meta }, null, 1)), new Date(now));
+      const custom = H.custom && !H.custom.isEmpty() ? H.custom.get() : undefined; // 縛りエディタで書き換えた内容も一緒に
+      z.add('hanauta.json', enc(JSON.stringify({ app: 'hanauta-exe', format: 1, exportedAt: now, ideas: meta, custom }, null, 1)), new Date(now));
       const blob = z.finish();
       if (cancelled) return false;
       const zipName = 'hanauta_' + stamp(now) + (opts.full ? '_全部' : '_' + meta.length + '件') + '.zip';
@@ -315,7 +316,19 @@ window.H = window.H || {};
         U.el('span', null, '違う ' + differ.length + '件は、ZIPの内容で上書きする' + (newer ? '(うち ' + newer + '件はZIPの方が新しい)' : ''))));
       body.appendChild(U.el('p', { class: 'muted' }, '上書きしても録音の音は変わりません。変わるのはメモ・タグ・★・縛りだけです。チェックしなければ、この端末の内容を残します。'));
     }
-    if (!fresh.length && !differ.length) {
+    // 縛りエディタの内容(縛りの候補・単語リストなど)が違うか
+    let cbCustom = null;
+    const strip = o => { const c = Object.assign({}, o); delete c.at; return JSON.stringify(c); };
+    const zipCustom = meta.custom ? H.custom.sanitize(meta.custom) : null;
+    const customDiff = !!(zipCustom && Object.keys(zipCustom).some(k => k !== 'at') && strip(zipCustom) !== strip(H.custom.get()));
+    if (customDiff) {
+      cbCustom = U.el('input', { type: 'checkbox' });
+      const newer = (zipCustom.at || 0) > (H.custom.get().at || 0);
+      body.appendChild(U.el('label', { class: 'check' }, cbCustom,
+        U.el('span', null, '縛りの候補・単語リスト・タグの候補・起動画面の文も、ZIPの内容にする' + (newer ? '(ZIPの方が新しい)' : ''))));
+      body.appendChild(U.el('p', { class: 'muted' }, 'チェックすると、この端末の縛りエディタで書き換えた内容は、ZIPの内容に置き換わります。'));
+    }
+    if (!fresh.length && !differ.length && !customDiff) {
       U.alert({ title: '読み込み', message: 'このZIPの録音は、すべて読み込み済みでした。' });
       return;
     }
@@ -328,6 +341,7 @@ window.H = window.H || {};
     });
     if (!go) return;
     const overwrite = !!(cb && cb.checked);
+    const takeCustom = !!(cbCustom && cbCustom.checked);
 
     // 実行
     const status = U.el('p', { class: 'msg' }, '読み込んでいます…');
@@ -364,9 +378,11 @@ window.H = window.H || {};
         updated++;
       }
     }
+    if (takeCustom) H.custom.replaceAll(zipCustom);
     pd.close('done');
     const lines = ['追加:' + added + '件'];
     if (overwrite) lines.push('上書き:' + updated + '件');
+    if (takeCustom) lines.push('縛りエディタの内容も読み込みました');
     if (failed.length) lines.push('読めなかったもの:' + failed.length + '件 … ' + failed.slice(0, 3).join('、') + (failed.length > 3 ? ' ほか' : ''));
     U.alert({ title: '読み込みが終わりました', message: lines.join(' / ') });
     if (added) H.requestPersist();

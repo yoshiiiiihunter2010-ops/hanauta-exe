@@ -14,6 +14,7 @@ H.screens = H.screens || {};
     root = el;
     build();
     G.onChange(fresh => render(fresh));
+    H.custom.onChange(() => render([]));
     render([]);
   };
 
@@ -36,10 +37,12 @@ H.screens = H.screens || {};
     recBtn = U.el('button', { class: 'btn primary', type: 'button', on: { click: () => H.app.go('record') } },
       H.icon('mic'), 'この縛りで録音へ');
     const win = U.el('section', { class: 'win gacha-win' },
-      U.el('div', { class: 'win-title' }, H.icon('dice', 'title-icon'), U.el('span', { class: 'win-title-text' }, '縛りガチャ.exe')),
+      U.el('div', { class: 'win-title' }, H.icon('dice', 'title-icon'), U.el('span', { class: 'win-title-text' }, U.exe('縛りガチャ.exe'))),
       U.el('div', { class: 'win-body' },
         U.el('div', { class: 'lbl' }, '難易度'), seg, levelInfo, big, hint, catsEl,
-        U.el('div', { class: 'gacha-foot' }, clearBtn, recBtn)));
+        U.el('div', { class: 'gacha-foot' }, clearBtn, recBtn),
+        U.el('div', { class: 'gacha-edit' },
+          U.el('button', { class: 'btn sm', type: 'button', on: { click: () => H.editor.open() } }, H.icon('pencil'), '縛りの候補・単語リストを編集'))));
     root.appendChild(win);
   }
 

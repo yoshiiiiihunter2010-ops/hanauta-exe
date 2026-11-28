@@ -44,7 +44,7 @@ H.screens = H.screens || {};
     listEl = U.el('ul', { class: 'idea-list' });
     storageEl = U.el('div', { class: 'storage' });
     const win = U.el('section', { class: 'win list-win' },
-      U.el('div', { class: 'win-title' }, H.icon('list', 'title-icon'), U.el('span', { class: 'win-title-text' }, 'アイデア一覧.exe')),
+      U.el('div', { class: 'win-title' }, H.icon('list', 'title-icon'), U.el('span', { class: 'win-title-text' }, U.exe('アイデア一覧.exe'))),
       U.el('div', { class: 'win-body' },
         U.el('div', { class: 'search-row' }, U.el('span', { class: 'search-ico' }, H.icon('search')), searchEl, favBtn),
         chipsEl, U.el('div', { class: 'dig-row' }, digBtn, digInfo), U.el('div', { class: 'stats-row' }, statsEl, selBtn), listEl, storageEl));
@@ -99,7 +99,7 @@ H.screens = H.screens || {};
     U.clear(listEl);
     rows = {};
     if (!all.length) {
-      listEl.appendChild(U.el('li', { class: 'empty' }, 'まだアイデアがありません。', U.el('br'), '「録音」タブの大きなボタンから録ってみよう。'));
+      listEl.appendChild(U.el('li', { class: 'empty' }, H.icon('mic', 'empty-ico'), U.el('br'), 'まだアイデアがありません。', U.el('br'), '「録音」タブの大きなボタンから録ってみよう。'));
     } else if (!shown.length) {
       listEl.appendChild(U.el('li', { class: 'empty' }, '条件に合うアイデアがありません。',
         U.el('br'), U.el('button', { class: 'btn sm', type: 'button', on: { click: resetFilter } }, '絞り込みを解除')));
@@ -266,7 +266,7 @@ H.screens = H.screens || {};
     const tagWrap = U.el('div', { class: 'chips wrap' });
     function allTags() {
       const seen = {}, out = [];
-      PRESET_TAGS.concat(H.ideas.usedTags(), draft.tags).forEach(t => { if (!seen[t]) { seen[t] = 1; out.push(t); } });
+      H.custom.tags(PRESET_TAGS).concat(H.ideas.usedTags(), draft.tags).forEach(t => { if (!seen[t]) { seen[t] = 1; out.push(t); } });
       return out;
     }
     function renderTags() {

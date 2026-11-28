@@ -33,6 +33,12 @@ window.H = window.H || {};
     if (Array.isArray(kid)) { kid.forEach(k => U.append(parent, k)); return; }
     parent.appendChild(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   };
+  // 「鼻歌.exe」の「.」の後ろが空きすぎないように、点だけ別の部品にする
+  U.exe = function (text) {
+    const s = String(text), m = /\.([a-z]{2,4})$/.exec(s);
+    if (!m) return s;
+    return [s.slice(0, m.index), U.el('span', { class: 'exe-dot' }, '.'), m[1]];
+  };
   U.clear = function (n) { while (n.firstChild) n.removeChild(n.firstChild); return n; };
   U.$ = (sel, root) => (root || document).querySelector(sel);
 
@@ -141,7 +147,7 @@ window.H = window.H || {};
       if (o.onClose) o.onClose(reason);
     }
     const title = U.el('div', { class: 'win-title' },
-      U.el('span', { class: 'win-title-text' }, o.title),
+      U.el('span', { class: 'win-title-text' }, U.exe(o.title)),
       U.el('button', { class: 'ctl', type: 'button', 'aria-label': '閉じる', on: { click: () => close('x') } }, H.icon('close')));
     const body = U.el('div', { class: 'win-body' }, o.body);
     win.appendChild(title);
